@@ -183,5 +183,12 @@
   window.atras=atras;window.guardarClave=guardarClave;window.probarIA=probarIA;window.volver=volver;
   window.generarIA=generarIA;window.exportar=exportar;
 
-  document.addEventListener("DOMContentLoaded",function(){post("/datos",{}).then(cargarDatos);});
+  document.addEventListener("DOMContentLoaded",function(){
+    fetch(BASE+"/datos").then(function(r){return r.json();}).then(function(d){
+      cargarDatos(d);
+      // Aplicar modelo guardado si existe
+      var gm=localStorage.getItem("lids_modelo");
+      if(gm&&estado.modelos.indexOf(gm)>=0)$("ia-modelo").value=gm;
+    }).catch(function(e){$("ia-estado").textContent="Error cargando datos: "+e.message;});
+  });
 })();

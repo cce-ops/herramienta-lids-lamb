@@ -199,7 +199,7 @@ def generar_sugerencias_ia(scores: dict[str, float], nombre: str, desc: str,
                     return {"ok": False, "error": f"Clave rechazada (HTTP {code}). Revisa tu clave."}
                 retryable = getattr(e, "retryable", True)
                 if retryable and att == 1:
-                    espera = min(max(4, 2), 30) if code == 429 else 3
+                    espera = 2  # reintento fijo a los 2 segundos
                     intentos.append(f"{m}: fallo {'HTTP '+str(code) if code else str(e)} → reintento en {espera}s")
                     if on_progress:
                         on_progress(f"{m} falló. Reintento en {espera}s…")

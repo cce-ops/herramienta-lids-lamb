@@ -119,15 +119,32 @@ async def demo_sugerencias_ia(request: Request):
 
 @router.post("/demo/probar-ia")
 async def demo_probar_ia(request: Request):
+    """Prueba la clave con reintentos de 2 s y pasando al siguiente modelo si falla."""
+    import time
     b = await request.json()
-    key, modelo = b.get("api_key", ""), b.get("modelo", D.MODELOS_GEMINI[1])
+    key = b.get("api_key", "")
+    modelo = b.get("modelo") or D.MODELOS_GEMINI[0]
     if not key:
         return JSONResponse({"ok": False, "error": "Pega una clave primero."})
-    try:
-        lids._llamar_modelo(modelo, "Responde solo: OK", key)
-        return JSONResponse({"ok": True})
-    except Exception as e:
-        return JSONResponse({"ok": False, "error": str(e)})
+
+    cadena = [modelo] + [m for m in D.MODELOS_GEMINI if m != modelo]
+    intentos = []
+    for m in cadena:
+        for att in range(1, 3):
+            try:
+                lids._llamar_modelo(m, "Responde solo: OK", key)
+                return JSONResponse({"ok": True, "modelo": m, "intentos": intentos})
+            except Exception as e:
+                code = getattr(e, "code", None)
+                msg = f"{m} (intento {att}): " + (f"HTTP {code}" if code else str(e))
+                intentos.append(msg)
+                if code in (401, 403):
+                    return JSONResponse({"ok": False, "error": f"Clave rechazada (HTTP {code}).", "intentos": intentos})
+                if att < 2:
+                    time.sleep(2)  # reintento a los 2 segundos
+                else:
+                    break  # siguiente modelo
+    return JSONResponse({"ok": False, "error": "Fallaron todos los modelos.", "intentos": intentos})
 
 
 @router.get("/demo/exportar")
