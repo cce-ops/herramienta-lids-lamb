@@ -1,17 +1,19 @@
-"""Lógica de la Rueda LIDS: puntuaciones, prioridades, sugerencias e IA."""
+"""Lógica de la Rueda LIDS: puntuaciones, prioridades, sugerencias e IA.
+
+Todas las llamadas a IA salen del backend con las credenciales configuradas en
+`/admin` (`ia_base_url`, `ia_api_key`, `ia_model`) a través de `ia_client`.
+El navegador nunca recibe claves de API.
+"""
 
 from __future__ import annotations
 
 import json
 import re
-import time
-import urllib.error
-import urllib.request
 from typing import Any
 
+from .. import settings_store
+from ..ia_client import generar_texto
 from . import lids_data as D
-
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 
 def preguntas(modo: str) -> list[dict[str, Any]]:
@@ -123,88 +125,53 @@ def render_ia(texto: str) -> str:
     return html
 
 
-def _llamar_modelo(model: str, prompt: str, key: str) -> str:
-    url = f"{GEMINI_URL}{model}:generateContent?key={key}"
-    body = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.7, "maxOutputTokens": 1000},
-    }).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        detalle = ""
-        try:
-            detalle = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")
-        except Exception:
-            pass
-        err = RuntimeError(f"HTTP {e.code}: {detalle}")
-        setattr(err, "code", e.code)
-        setattr(err, "retryable", e.code == 429 or 500 <= e.code <= 599)
-        raise err
-    except Exception as e:
-        err = RuntimeError(f"Timeout 60s sin respuesta: {e}")
-        setattr(err, "retryable", True)
-        raise err
-    t = ""
-    try:
-        t = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-    except (KeyError, IndexError):
-        pass
-    if not t:
-        err = RuntimeError("Respuesta vacía del modelo")
-        setattr(err, "retryable", True)
-        raise err
-    return t
-
-
-def modelos_disponibles(key: str) -> list[str] | None:
-    """Consulta /models; devuelve None si falla."""
-    try:
-        req = urllib.request.Request(f"{GEMINI_URL}models?pageSize=100&key={key}")
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return [str(m.get("name", "")).replace("models/", "") for m in data.get("models", []) if m.get("name")]
-    except Exception:
-        return None
+def _modelos_disponibles() -> list[str]:
+    """Modelos de IA configurados en /admin (cadena separada por comas)."""
+    modelos = (settings_store.get("ia_model") or "").strip()
+    return [m.strip() for m in modelos.split(",") if m.strip()] or D.MODELOS_GEMINI
 
 
 def generar_sugerencias_ia(scores: dict[str, float], nombre: str, desc: str,
-                           modo: str, key: str, modelo: str,
+                           modo: str,
                            on_progress=None) -> dict[str, Any]:
-    """Cadena de modelos con 2 intentos, validación de respuesta y reintento con espera."""
+    """Genera sugerencias con IA usando las credenciales configuradas en /admin.
+    Cadena de modelos con 2 intentos, validación de respuesta y reintento con espera.
+    No usa BYOK: la clave se lee de los ajustes del servidor."""
+    key = settings_store.get("ia_api_key") or ""
+    modelos_cfg = _modelos_disponibles()
+    base = [modelos_cfg[0]] + [m for m in modelos_cfg if m != modelos_cfg[0]] if modelos_cfg else list(D.MODELOS_GEMINI)
     prompt = construir_prompt(scores, nombre, desc, modo)
-    base = [modelo] + [m for m in D.MODELOS_GEMINI if m != modelo]
-    disp = modelos_disponibles(key)
     intentos = []
-    if disp is not None:
-        base = [m for m in base if m in disp]
-        if not base:
-            return {"ok": False, "error": "Ningún modelo de la lista existe en tu cuenta.", "disponibles": disp[:12]}
     for i, m in enumerate(base):
         for att in range(1, 3):
             if on_progress:
                 on_progress(f"Probando {m} ({i+1}/{len(base)}, intento {att}/2)…")
             try:
-                t = _llamar_modelo(m, prompt, key)
+                data = generar_texto(
+                    "",  # el prompt va como primera parte
+                    partes_extra=[{"text": prompt}],
+                    modelos=[m],
+                    timeout=60.0,
+                    on_progress=on_progress,
+                )
+                t = ""
+                try:
+                    t = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+                except (KeyError, IndexError):
+                    pass
                 if not respuesta_valida(t):
                     intentos.append(f"{m}: respuesta pobre ({len(t.strip())} caracteres)")
                     break
                 return {"ok": True, "html": render_ia(t), "modelo": m, "intento": att,
                         "reintentos": intentos}
             except Exception as e:
-                code = getattr(e, "code", None)
-                if code in (401, 403):
-                    return {"ok": False, "error": f"Clave rechazada (HTTP {code}). Revisa tu clave."}
-                retryable = getattr(e, "retryable", True)
-                if retryable and att == 1:
-                    espera = 2  # reintento fijo a los 2 segundos
-                    intentos.append(f"{m}: fallo {'HTTP '+str(code) if code else str(e)} → reintento en {espera}s")
+                if att == 1:
+                    intentos.append(f"{m}: fallo → reintento")
                     if on_progress:
-                        on_progress(f"{m} falló. Reintento en {espera}s…")
-                    time.sleep(espera)
+                        on_progress(f"{m} falló. Reintentando…")
+                    continue
                 else:
-                    intentos.append(f"{m}: {'HTTP '+str(code)+' ' if code else ''}{e}")
+                    intentos.append(f"{m}: {e}")
                     break
-    return {"ok": False, "error": f"Fallaron los {len(base)} modelos.", "intentos": intentos}
+    return {"ok": False, "error": f"Fallaron los {len(base)} modelos de IA configurados en /admin.", "intentos": intentos}
+
