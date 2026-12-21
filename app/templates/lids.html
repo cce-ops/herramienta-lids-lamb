@@ -46,27 +46,8 @@
 
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="btn pri" onclick="iniciar()">Comenzar Cuestionario</button>
-      <button class="btn secondary" onclick="mostrar('view-config')">⚙️ Configurar IA (opcional)</button>
     </div>
-    <p class="small">Sin clave API funciona igual: sugerencias locales automáticas. IA solo mejora redacción.</p>
-  </div>
-</section>
-
-<!-- CONFIG IA -->
-<section id="view-config" class="hidden">
-  <div class="card">
-    <h2>⚙️ Configuración IA (opcional) <span class="help-q" data-tip="Tu clave se guarda solo en este navegador y viaja solo a Google Gemini al generar. Nunca está en el código.">?</span></h2>
-    <p class="small">Necesita internet solo aquí. Clave queda en tu navegador.</p>
-    <label>Proveedor<select id="ia-proveedor"><option value="gemini">Google Gemini</option></select></label>
-    <label>Modelo<select id="ia-modelo"></select></label>
-    <label>Clave API<input type="password" id="ia-clave" placeholder="Pega tu clave aquí" /></label>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button class="btn pri" onclick="guardarClave()">Guardar</button>
-      <button class="btn secondary" onclick="probarIA()">Probar conexión</button>
-      <button class="btn secondary" onclick="volver()">Volver</button>
-    </div>
-    <p id="ia-estado" class="small"></p>
-    <details class="ayuda"><summary>¿Dónde consigo clave gratis?</summary><p class="small">Gemini: aistudio.google.com → Get API Key. Cuota gratuita.</p></details>
+    <p class="small">Sin clave API funciona igual: sugerencias locales automáticas.</p>
   </div>
 </section>
 

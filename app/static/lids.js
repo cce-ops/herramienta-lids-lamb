@@ -33,9 +33,7 @@
     $("panel-servicio").classList.toggle("hidden",d.modo==="servicio");
     $("tab-producto").classList.toggle("active",d.modo==="producto");
     $("tab-servicio").classList.toggle("active",d.modo==="servicio");
-    var guard=localStorage.getItem("lids_clave");if(guard)$("ia-clave").value=guard;
-    var gm=localStorage.getItem("lids_modelo");if(gm)sel.value=gm;
-  }
+    }
 
   function cambiarModo(modo){post("/modo",{modo:modo}).then(cargarDatos);}
 
@@ -144,26 +142,12 @@
     });
   }
 
-  function guardarClave(){
-    localStorage.setItem("lids_clave",$("ia-clave").value.trim());
-    localStorage.setItem("lids_modelo",$("ia-modelo").value);
-    $("ia-estado").textContent=$("ia-clave").value.trim()?"Clave guardada local ✓":"Clave borrada. Modo offline.";
-  }
-  function probarIA(){
-    var key=$("ia-clave").value.trim();
-    if(!key){$("ia-estado").textContent="Pega clave primero.";return;}
-    $("ia-estado").textContent="Probando…";
-    post("/probar-ia",{api_key:key,modelo:$("ia-modelo").value}).then(function(d){
-      $("ia-estado").textContent=d.ok?"✓ Conexión OK":"❌ "+(d.error||"Fallo");
-    });
-  }
   function volver(){mostrar(ULTIMO.scores?"view-resultados":"view-intro");}
 
   function generarIA(){
-    var out=$("sugerencias-output"),key=localStorage.getItem("lids_clave")||$("ia-clave").value.trim();
-    if(!key){out.innerHTML='<p>⚠️ Sin clave API. Pulsa «Cambiar proveedor / clave», pégala y vuelve: tus resultados quedan intactos.</p>';return;}
+    var out=$("sugerencias-output");
     out.innerHTML="<p>Generando sugerencias…</p>";
-    post("/sugerencias-ia",{api_key:key,modelo:localStorage.getItem("lids_modelo")||$("ia-modelo").value}).then(function(d){
+    post("/sugerencias-ia",{modelo:$("ia-modelo").value||GEMINI_MODELOS[0]}).then(function(d){
       if(d.ok){
         out.innerHTML=d.html+'<p class="small">✓ Generado con '+esc(d.modelo)+(d.reintentos&&d.reintentos.length?" (tras reintentos)":"")+"</p>";
       } else {
@@ -180,15 +164,11 @@
   }
 
   window.mostrar=mostrar;window.cambiarModo=cambiarModo;window.iniciar=iniciar;window.siguiente=siguiente;
-  window.atras=atras;window.guardarClave=guardarClave;window.probarIA=probarIA;window.volver=volver;
-  window.generarIA=generarIA;window.exportar=exportar;
+  window.atras=atras;window.volver=volver;window.generarIA=generarIA;window.exportar=exportar;
 
   document.addEventListener("DOMContentLoaded",function(){
     fetch(BASE+"/datos").then(function(r){return r.json();}).then(function(d){
       cargarDatos(d);
-      // Aplicar modelo guardado si existe
-      var gm=localStorage.getItem("lids_modelo");
-      if(gm&&estado.modelos.indexOf(gm)>=0)$("ia-modelo").value=gm;
     }).catch(function(e){$("ia-estado").textContent="Error cargando datos: "+e.message;});
   });
 })();
