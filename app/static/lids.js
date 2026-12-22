@@ -7,7 +7,7 @@
 
   function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
   function post(path,body){return fetch(BASE+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json();});}
-  function mostrar(id){["view-intro","view-config","view-cuestionario","view-resultados"].forEach(function(v){$(v).classList.toggle("hidden",v!==id);});window.scrollTo(0,0);}
+  function mostrar(id){["view-intro","view-cuestionario","view-resultados"].forEach(function(v){$(v).classList.toggle("hidden",v!==id);});window.scrollTo(0,0);}
 
   // Tooltips ?
   document.addEventListener("mouseover",function(e){
