@@ -43,6 +43,9 @@ TOOL_DB_PATH = os.getenv("TOOL_DB_PATH", "data/tool.db")
 SESSION_HOURS = int(os.getenv("SESSION_HOURS", "8"))
 ADMIN_SESSION_HOURS = int(os.getenv("ADMIN_SESSION_HOURS", "12"))
 
+# Secreto compartido con el portal del Bloque 4 (pase SSO).
+PORTAL_SSO_SECRET = os.getenv("PORTAL_SSO_SECRET", "").strip()
+
 # Protección contra replay OAuth 1.0: cuánto puede desviarse la marca de
 # tiempo de un lanzamiento, y cuánto recordamos los nonces (debe ser >= ventana).
 LTI_TIMESTAMP_WINDOW_SECONDS = 300

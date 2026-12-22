@@ -25,12 +25,10 @@
   function cargarDatos(d){
     estado.modo=d.modo;estado.preguntas=d.preguntas;estado.dimensiones=d.dimensiones;
     estado.opciones=d.opciones;estado.modelos=d.modelos;estado.sugerencias=d.sugerencias_locales;
-    var sel=$("ia-modelo");sel.innerHTML="";
-    d.modelos.forEach(function(m){var o=document.createElement("option");o.value=m;o.textContent=m;sel.appendChild(o);});
     $("fases-producto").classList.toggle("hidden",d.modo!=="producto");
-    $("fases-servicio").classList.toggle("hidden",d.modo==="servicio");
+    $("fases-servicio").classList.toggle("hidden",d.modo!=="servicio");
     $("panel-producto").classList.toggle("hidden",d.modo!=="producto");
-    $("panel-servicio").classList.toggle("hidden",d.modo==="servicio");
+    $("panel-servicio").classList.toggle("hidden",d.modo!=="servicio");
     $("tab-producto").classList.toggle("active",d.modo==="producto");
     $("tab-servicio").classList.toggle("active",d.modo==="servicio");
     }
@@ -147,7 +145,7 @@
   function generarIA(){
     var out=$("sugerencias-output");
     out.innerHTML="<p>Generando sugerencias…</p>";
-    post("/sugerencias-ia",{modelo:$("ia-modelo").value||GEMINI_MODELOS[0]}).then(function(d){
+    post("/sugerencias-ia",{}).then(function(d){
       if(d.ok){
         out.innerHTML=d.html+'<p class="small">✓ Generado con '+esc(d.modelo)+(d.reintentos&&d.reintentos.length?" (tras reintentos)":"")+"</p>";
       } else {
@@ -169,6 +167,6 @@
   document.addEventListener("DOMContentLoaded",function(){
     fetch(BASE+"/datos").then(function(r){return r.json();}).then(function(d){
       cargarDatos(d);
-    }).catch(function(e){$("ia-estado").textContent="Error cargando datos: "+e.message;});
+    }).catch(function(e){console.error("Error cargando datos LIDS:",e);});
   });
 })();

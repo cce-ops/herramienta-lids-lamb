@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import db, settings_store
+from . import sso
 from .routers import admin, api, chat, instructor, lti_launch, tools
 
 app = FastAPI(title="Herramienta LIDS — Diagnóstico de Ecodiseño (LAMB)", docs_url=None, redoc_url=None)
@@ -35,6 +36,7 @@ def healthz() -> JSONResponse:
 
 app.include_router(admin.router)
 app.include_router(lti_launch.router)
+app.include_router(sso.router)
 app.include_router(chat.router)
 app.include_router(instructor.router)
 app.include_router(tools.router)
